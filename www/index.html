@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Câmera Wi-Fi HD</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#0b1220;--bg2:#111c30;--card:#16233c;--line:#2a3a56;--txt:#f1f5f9;--mut:#94a3b8;--cyan:#22d3ee;--blue:#0ea5e9;--green:#4ade80;--amber:#fbbf24;--red:#f87171}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;min-height:100vh}
+#splash{position:fixed;inset:0;background:linear-gradient(160deg,#0b1220,#111c30 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;animation:splashOut .6s ease 2s forwards}
+#splash .cam{font-size:4.5rem;animation:bounce 1s ease infinite alternate}
+#splash .logo{font-size:2rem;font-weight:900;letter-spacing:.5px;background:linear-gradient(90deg,var(--cyan),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent;animation:fadeUp .8s ease both}
+#splash .sub{color:var(--mut);margin-top:.4rem;animation:fadeUp .8s .3s ease both}
+@keyframes bounce{from{transform:translateY(0)}to{transform:translateY(-12px)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes splashOut{to{opacity:0;visibility:hidden}}
+@keyframes flashRed{0%,100%{background:var(--card)}50%{background:#7f1d1d}}
+header{position:sticky;top:0;background:#0d1729;border-bottom:1px solid var(--line);padding:.7rem 1rem;display:flex;align-items:center;gap:.6rem;z-index:10}
+header .cam{font-size:1.6rem}header small{color:var(--mut);display:block;font-size:.75rem}
+main{padding:1rem;max-width:760px;margin:0 auto 40px}
+.screen{display:none}.screen.on{display:block;animation:fadeUp .25s ease both}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.9rem;margin-bottom:.7rem}
+.mut{color:var(--mut);font-size:.85rem}.small{font-size:.8rem}
+h2{font-size:1.15rem;margin-bottom:.6rem}h3{font-size:1rem;margin:.8rem 0 .4rem}
+.btn{background:var(--blue);color:#fff;border:none;border-radius:999px;padding:.65rem 1.1rem;font-size:1rem;font-weight:700;cursor:pointer}
+.btn.cyan{background:#0891b2}.btn.green{background:#16a34a}.btn.red{background:#dc2626}.btn.ghost{background:#2c2c2c;color:var(--txt);border:1px solid var(--line)}
+.btn.block{width:100%;margin-top:.6rem}.btn.small{padding:.4rem .9rem;font-size:.9rem}.btn:disabled{opacity:.5}
+.btn.big{width:100%;padding:1.1rem;font-size:1.15rem;margin-bottom:.7rem;display:flex;align-items:center;gap:.7rem;justify-content:center}
+input{width:100%;background:#0b1220;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:.7rem;font-size:1.05rem;margin:.25rem 0;text-transform:lowercase}
+input[type=range]{padding:0;accent-color:var(--cyan)}
+label{font-size:.82rem;color:var(--mut);display:block;margin-top:.5rem}
+.pill{display:inline-block;border-radius:999px;padding:.2rem .7rem;font-size:.8rem;font-weight:700}
+.pill.ok{background:#052e16;color:var(--green)}.pill.info{background:#0c2d4d;color:var(--cyan)}.pill.err{background:#450a0a;color:var(--red)}
+.codebox{background:#0b1220;border:2px dashed var(--cyan);border-radius:14px;padding:.8rem;text-align:center;margin:.6rem 0;cursor:pointer}
+.codebox .code{font-size:1.7rem;font-weight:900;letter-spacing:2px;color:var(--cyan)}
+.codebox small{color:var(--mut);display:block;margin-top:.2rem}
+.qrwrap{text-align:center;margin:.4rem 0}
+.qrwrap img{background:#fff;border-radius:12px;padding:6px;max-width:220px;width:100%}
+video{width:100%;display:block;background:#000;border-radius:12px}
+.videowrap{position:relative;background:#000;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.videowrap .zoombox{transform-origin:center center;width:100%}
+.videowrap .live-badge{position:absolute;top:.5rem;left:.5rem;background:rgba(220,38,38,.9);color:#fff;font-weight:800;font-size:.75rem;border-radius:6px;padding:.15rem .5rem;z-index:3}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.alertbanner{display:none;background:#7f1d1d;border:1px solid var(--red);color:#fff;border-radius:12px;padding:.7rem;text-align:center;font-weight:700;margin-bottom:.7rem}
+.alertbanner.on{display:block;animation:flashRed 1s ease 2}
+.loglist{list-style:none;max-height:160px;overflow:auto}
+.loglist li{padding:.35rem 0;border-bottom:1px solid var(--line);font-size:.88rem}
+.loglist li:last-child{border-bottom:none}
+.loglist .t{color:var(--mut);font-size:.78rem}
+.errbox{display:none;background:#450a0a;border:1px solid var(--red);border-radius:12px;padding:.8rem;margin-bottom:.7rem;font-size:.9rem}
+.errbox.on{display:block}
+.steps li{margin:.35rem 0 .35rem 1.1rem;font-size:.92rem}
+.rec-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:.3rem;animation:bounce 1s ease infinite alternate}
+</style>
+</head>
+<body>
+<div id="splash"><div class="cam">📹</div><div class="logo">Câmera Wi-Fi HD</div><div class="sub">HD grátis • Sem assinatura</div></div>
+<header><span class="cam">📹</span><div><h1 style="font-size:1.25rem">Câmera Wi-Fi HD</h1><small>Mesma Wi-Fi • HD grátis • Sem assinatura</small></div></header>
+<main>
+
+<!-- ============ TELA INICIAL ============ -->
+<section class="screen on" id="screen-home">
+  <div class="errbox" id="home-error"></div>
+  <button class="btn cyan big" onclick="enterCamera()">📷&nbsp; Câmera <span class="small" style="font-weight:400">— este celular filma</span></button>
+  <button class="btn big" onclick="enterViewer()">👀&nbsp; Visualizador <span class="small" style="font-weight:400">— este celular assiste</span></button>
+  <div class="card">
+    <h2>Como funciona</h2>
+    <ol class="steps">
+      <li>No celular parado, toque em <b>Câmera</b>. Ele mostra um código.</li>
+      <li>No seu celular, toque em <b>Visualizador</b>, digite o código e toque em <b>Conectar</b>.</li>
+      <li>Pronto: vídeo ao vivo em HD. Deixe o celular-câmera no carregador e na Wi-Fi.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Por que o HD é grátis?</h2>
+    <p class="mut">A internet é usada só para os dois aparelhos se encontrarem. O vídeo vai <b style="color:var(--txt)">direto de um celular para o outro pela sua Wi-Fi</b>, sem passar por servidor pago — por isso não tem mensalidade nem HD bloqueado.</p>
+    <p class="mut" style="margin-top:.4rem">Os dois aparelhos precisam estar na <b style="color:var(--txt)">mesma Wi-Fi</b>. Esta versão não funciona de fora de casa (só na rede local).</p>
+  </div>
+</section>
+
+<!-- ============ TELA CÂMERA ============ -->
+<section class="screen" id="screen-camera">
+  <div class="alertbanner" id="cam-alert">⚠️ Movimento detectado!</div>
+  <div class="card">
+    <div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:.6rem">
+      <span class="pill info" id="cam-status">Abrindo a câmera…</span>
+      <span class="mut small" id="cam-viewers">👀 0 assistindo</span>
+    </div>
+    <div class="codebox" onclick="copyCode()" title="Toque para copiar o código">
+      <div class="code" id="cam-code">••••••</div>
+      <small>Toque para copiar • digite este código no visualizador</small>
+    </div>
+    <div class="qrwrap"><img id="qr-img" alt="QR code da câmera" style="display:none"></div>
+    <div class="videowrap"><video id="cam-preview" playsinline muted autoplay></video></div>
+    <p class="mut small" id="cam-info" style="margin-top:.4rem"></p>
+  </div>
+  <div class="card">
+    <div class="grid2">
+      <button class="btn ghost" id="btn-switch" onclick="switchCamera()">🔄 Trocar câmera</button>
+      <button class="btn ghost" id="btn-torch" onclick="toggleTorch()">🔦 Lanterna</button>
+      <button class="btn ghost" onclick="takeSnapshot(false)">📸 Foto</button>
+      <button class="btn ghost" id="btn-rec" onclick="toggleCamRecord()">⏺️ Gravar</button>
+    </div>
+    <label><input type="checkbox" id="motion-on" style="width:auto" onchange="toggleMotion()"> Detecção de movimento</label>
+    <label>Sensibilidade do movimento: <span id="sens-val">50</span></label>
+    <input type="range" id="sens" min="1" max="100" value="50" oninput="$('sens-val').textContent=this.value;sens=+this.value">
+    <label><input type="checkbox" id="motion-snap" style="width:auto"> Foto automática quando detectar movimento</label>
+    <p class="mut small">Movimento agora: <span id="motion-pct">0%</span> da imagem mudando</p>
+  </div>
+  <div class="card">
+    <h3>📋 Últimos movimentos</h3>
+    <ul class="loglist" id="cam-motion-log"><li class="mut">Nenhum movimento detectado ainda.</li></ul>
+  </div>
+  <button class="btn red block" onclick="stopCamera()">⏹️ Parar e voltar</button>
+</section>
+
+<!-- ============ TELA VISUALIZADOR ============ -->
+<section class="screen" id="screen-viewer">
+  <div class="alertbanner" id="view-alert">⚠️ Movimento detectado na câmera!</div>
+  <div class="card">
+    <label>Código da câmera</label>
+    <input id="view-code" placeholder="Ex.: cwhd-a1b2c3" autocapitalize="off" autocomplete="off">
+    <button class="btn cyan block" id="btn-connect" onclick="connectViewer()">▶️ Conectar</button>
+    <p style="margin-top:.5rem"><span class="pill info" id="view-status">Desconectado</span></p>
+    <p class="mut small" id="view-res" style="margin-top:.3rem"></p>
+    <p class="mut small" id="view-stats" style="margin-top:.2rem"></p>
+  </div>
+  <div class="card" id="view-card" style="display:none">
+    <div class="videowrap" id="view-wrap">
+      <span class="live-badge">● AO VIVO</span>
+      <div class="zoombox" id="view-zoombox"><video id="view-video" playsinline autoplay></video></div>
+    </div>
+    <p class="mut small" id="view-wait" style="text-align:center;padding:.6rem">Aguardando vídeo da câmera…</p>
+    <div class="grid2" style="margin-top:.6rem">
+      <button class="btn ghost" onclick="toggleFullscreen()">⛶ Tela cheia</button>
+      <button class="btn ghost" id="btn-mute" data-muted="0" onclick="toggleMute()">🔊 Som ligado</button>
+      <button class="btn ghost" onclick="takeSnapshot(true)">📸 Foto</button>
+      <button class="btn ghost" id="btn-view-rec" onclick="toggleViewRecord()">⏺️ Gravar</button>
+    </div>
+    <label>Zoom: <span id="zoom-val">1.0x</span></label>
+    <input type="range" id="zoom" min="1" max="3" step="0.1" value="1" oninput="applyZoom(this.value)">
+    <label>Brilho: <span id="bright-val">100%</span></label>
+    <input type="range" id="bright" min="40" max="160" step="5" value="100" oninput="applyBrightness(this.value)">
+  </div>
+  <div class="card">
+    <h3>🔔 Alertas de movimento</h3>
+    <ul class="loglist" id="view-motion-log"><li class="mut">Nenhum alerta ainda.</li></ul>
+  </div>
+  <button class="btn red block" onclick="disconnectViewer()">⏹️ Desconectar e voltar</button>
+</section>
+
+</main>
+<script>
+'use strict';
+/* ================= Utilidades ================= */
+function $(id){return document.getElementById(id);}
+function randCode(n){var s='';var c='abcdefghjkmnpqrstuvwxyz23456789';for(var i=0;i<n;i++){s+=c[Math.floor(Math.random()*c.length)];}return s;}
+function nowTime(){return new Date().toLocaleTimeString('pt-BR');}
+function todayStamp(){var d=new Date();function p(x){return String(x).padStart(2,'0');}return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());}
+function showScreen(name){
+  document.querySelectorAll('.screen').forEach(function(el){el.classList.remove('on');});
+  $('screen-'+name).classList.add('on');
+  window.scrollTo(0,0);
+}
+function setPill(el,msg,kind){el.textContent=msg;el.className='pill '+kind;}
+function toast(msg){alert(msg);}
+function blobToBase64(blob){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result.split(',')[1]);};r.onerror=rej;r.readAsDataURL(blob);});}
+async function downloadFile(blob,filename){
+  var Cap=window.Capacitor;
+  if(Cap&&Cap.Plugins&&Cap.Plugins.Filesystem&&Cap.Plugins.Share){
+    try{
+      var b64=await blobToBase64(blob);
+      var w=await Cap.Plugins.Filesystem.writeFile({path:filename,data:b64,directory:'CACHE'});
+      await Cap.Plugins.Share.share({title:'Câmera Wi-Fi HD',text:filename,url:w.uri,dialogTitle:'Salvar ou compartilhar'});
+      return;
+    }catch(e){/* cai para o download normal */}
+  }
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=filename;
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+}
+function pickMime(){
+  if(!window.MediaRecorder)return '';
+  var c=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'];
+  for(var i=0;i<c.length;i++){try{if(MediaRecorder.isTypeSupported(c[i]))return c[i];}catch(e){}}
+  return '';
+}
+function friendlyCamError(err){
+  var n=err&&err.name?err.name:'';
+  if(n==='NotAllowedError'||n==='SecurityError')return 'Permissão da câmera negada. Permita Câmera e Microfone: no app instalado, vá em Configurações do Android > Apps > Câmera Wi-Fi HD > Permissões e ative Câmera e Microfone. No navegador, toque no cadeado ao lado do endereço e permita.';
+  if(n==='NotFoundError')return 'Nenhuma câmera encontrada neste aparelho.';
+  if(n==='NotReadableError')return 'A câmera está sendo usada por outro aplicativo. Feche outros apps de câmera e tente de novo.';
+  if(n==='OverconstrainedError')return 'Este aparelho não conseguiu abrir em 1080p. Tentando em qualidade menor…';
+  if(n==='TypeError')return 'Não foi possível abrir a câmera. Use o app instalado ou o Chrome no Android.';
+  return 'Não foi possível abrir a câmera ('+(err&&err.message?err.message:n)+'). Verifique a permissão e tente de novo.';
+}
+function friendlyPeerError(err){
+  var t=err&&err.type?err.type:'';
+  if(t==='peer-unavailable')return 'Código não encontrado. Confira o código no celular-câmera e veja se os dois estão na mesma Wi-Fi e com o app aberto.';
+  if(t==='unavailable-id')return 'Código em uso. Gere outro código no celular-câmera.';
+  if(t==='network')return 'Sem internet para a sinalização. Verifique a Wi-Fi e tente de novo.';
+  if(t==='server-error')return 'Servidor de sinalização indisponível no momento. Tente de novo em instantes.';
+  if(t==='browser-incompatible')return 'Este navegador não suporta videochamada (WebRTC). Use o Chrome no Android.';
+  if(t==='disconnected')return 'Conexão com o servidor de sinalização perdida.';
+  return 'Erro de conexão ('+(t||(err&&err.message)||'desconhecido')+').';
+}
+var wakeLock=null;
+async function requestWakeLock(){
+  try{
+    if('wakeLock' in navigator){wakeLock=await navigator.wakeLock.request('screen');}
+  }catch(e){wakeLock=null;}
+}
+function releaseWakeLock(){try{if(wakeLock){wakeLock.release();}}catch(e){}wakeLock=null;}
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden&&wakeLock===null&&($('screen-camera').classList.contains('on')||$('screen-viewer').classList.contains('on'))){requestWakeLock();}
+});
+var audioCtx=null;
+function beep(){
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended'){audioCtx.resume();}
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.connect(g);g.connect(audioCtx.destination);
+    o.frequency.value=880;g.gain.setValueAtTime(0.12,audioCtx.currentTime);
+    o.start();o.stop(audioCtx.currentTime+0.3);
+  }catch(e){}
+}
+</script>
+<script>
+'use strict';
+/* ================= Estado global ================= */
+var peer=null, localStream=null, remoteStream=null, currentCall=null, dataConn=null;
+var viewerCalls=[]; var dataConns=[];
+var facingMode='environment', torchOn=false;
+var motionOn=false, sens=50, motionTimer=null, prevFrame=null, lastMotionAlert=0;
+var camRecorder=null, camChunks=[], camRecording=false;
+var viewRecorder=null, viewChunks=[], viewRecording=false;
+var statsTimer=null, prevStatBytes=0;
+var motionCanvas=document.createElement('canvas'); motionCanvas.width=96; motionCanvas.height=54;
+var motionCtx=motionCanvas.getContext('2d',{willReadFrequently:true});
+
+function stopTracks(stream){if(!stream)return;stream.getTracks().forEach(function(t){try{t.stop();}catch(e){}});}
+function videoTrack(stream){return stream?stream.getVideoTracks()[0]:null;}
+function camStatus(msg,kind){setPill($('cam-status'),msg,kind||'info');}
+function viewStatus(msg,kind){setPill($('view-status'),msg,kind||'info');}
+function showHomeError(msg){var b=$('home-error');b.textContent=msg;b.classList.add('on');}
+function hideHomeError(){$('home-error').classList.remove('on');}
+
+/* ================= CÂMERA ================= */
+function enterCamera(){hideHomeError();showScreen('camera');startCamera();}
+async function startCamera(){
+  camStatus('Abrindo a câmera…','info');
+  // Pede a permissão nativa no app instalado (plugin Capacitor Camera)
+  try{
+    var Cap=window.Capacitor;
+    if(Cap&&Cap.Plugins&&Cap.Plugins.Camera&&Cap.Plugins.Camera.requestPermissions){
+      await Cap.Plugins.Camera.requestPermissions({permissions:['camera']});
+    }
+  }catch(e){/* segue para o getUserMedia, que pede a permissão do WebView */}
+  var constraints={video:{width:{ideal:1920},height:{ideal:1080},facingMode:facingMode},audio:{echoCancellation:true}};
+  try{
+    localStream=await navigator.mediaDevices.getUserMedia(constraints);
+  }catch(err){
+    if(err&&err.name==='OverconstrainedError'){
+      try{localStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:facingMode},audio:true});}
+      catch(err2){showScreen('home');showHomeError(friendlyCamError(err2));return;}
+    }else{showScreen('home');showHomeError(friendlyCamError(err));return;}
+  }
+  var v=$('cam-preview');v.srcObject=localStream;v.muted=true;
+  try{await v.play();}catch(e){}
+  updateCamInfo();updateTorchBtn();
+  await requestWakeLock();
+  if(typeof Peer==='undefined'){camStatus('Sem internet para carregar a sinalização (PeerJS).','err');return;}
+  var code='cwhd-'+randCode(6);
+  peer=new Peer(code,{debug:0});
+  peer.on('open',function(id){
+    $('cam-code').textContent=id;
+    var qr=$('qr-img');
+    qr.src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=10&data='+encodeURIComponent(id);
+    qr.style.display='inline-block';
+    qr.onerror=function(){qr.style.display='none';};
+    camStatus('Câmera pronta — aguardando visualizador','ok');
+  });
+  peer.on('call',function(call){
+    try{call.answer(localStream);}catch(e){}
+    viewerCalls.push(call);
+    updateViewerCount();
+    call.on('stream',function(){/* o visualizador envia um vídeo vazio; ignoramos */});
+    var done=function(){viewerCalls=viewerCalls.filter(function(c){return c!==call;});updateViewerCount();};
+    call.on('close',done);call.on('error',done);
+  });
+  peer.on('connection',function(conn){
+    dataConns.push(conn);
+    conn.on('data',handleViewerCommand);
+    var rm=function(){dataConns=dataConns.filter(function(c){return c!==conn;});};
+    conn.on('close',rm);conn.on('error',rm);
+  });
+  peer.on('error',function(err){camStatus('Erro: '+friendlyPeerError(err),'err');});
+  peer.on('disconnected',function(){try{peer.reconnect();}catch(e){}});
+  startMotionLoop();
+}
+function updateViewerCount(){$('cam-viewers').textContent='👀 '+viewerCalls.length+' assistindo';}
+function updateCamInfo(){
+  var t=videoTrack(localStream);
+  if(!t){$('cam-info').textContent='';return;}
+  var s=t.getSettings();
+  $('cam-info').textContent='Resolução: '+(s.width||'?')+'x'+(s.height||'?')+' • Câmera '+(facingMode==='environment'?'traseira':'frontal')+' • Toque no código para copiar';
+}
+function copyCode(){
+  var code=$('cam-code').textContent;
+  if(!code||code.indexOf('•')!==-1)return;
+  function done(){toast('Código copiado: '+code);}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(code).then(done,function(){toast('Código: '+code);});}
+  else{toast('Código: '+code);}
+}
+function updateTorchBtn(){
+  var t=videoTrack(localStream);
+  var ok=false;
+  try{ok=!!(t&&t.getCapabilities&&t.getCapabilities().torch);}catch(e){}
+  var b=$('btn-torch');
+  b.disabled=!ok;
+  b.textContent=torchOn?'🔦 Lanterna ligada':'🔦 Lanterna';
+  if(!ok){b.title='Este aparelho não suporta lanterna na câmera';}
+}
+async function toggleTorch(){
+  var t=videoTrack(localStream);if(!t)return;
+  try{
+    torchOn=!torchOn;
+    await t.applyConstraints({advanced:[{torch:torchOn}]});
+    updateTorchBtn();
+  }catch(e){torchOn=false;updateTorchBtn();toast('Não foi possível ligar a lanterna neste aparelho.');}
+}
+async function switchCamera(){
+  if(!localStream)return;
+  facingMode=(facingMode==='environment')?'user':'environment';
+  var oldAudio=localStream.getAudioTracks()[0];
+  var newStream;
+  try{
+    newStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080},facingMode:facingMode},audio:false});
+  }catch(err){
+    try{newStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:facingMode},audio:false});}
+    catch(err2){facingMode=(facingMode==='environment')?'user':'environment';toast('Não foi possível trocar a câmera.');return;}
+  }
+  var newVideo=newStream.getVideoTracks()[0];
+  var oldVideo=videoTrack(localStream);
+  try{if(oldVideo)oldVideo.stop();}catch(e){}
+  var tracks=[newVideo];if(oldAudio)tracks.push(oldAudio);
+  localStream=new MediaStream(tracks);
+  var v=$('cam-preview');v.srcObject=localStream;try{await v.play();}catch(e){}
+  // Mantém quem já está assistindo: troca a faixa no PeerConnection existente
+  viewerCalls.forEach(function(call){
+    try{
+      var pc=call.peerConnection;if(!pc)return;
+      pc.getSenders().forEach(function(sender){
+        if(sender.track&&sender.track.kind==='video'){sender.replaceTrack(newVideo);}
+      });
+    }catch(e){}
+  });
+  torchOn=false;updateTorchBtn();updateCamInfo();prevFrame=null;
+}
+function handleViewerCommand(d){
+  if(!d||typeof d!=='object')return;
+  if(d.type==='zoom'){applyCameraZoom(+d.value||1);}
+  if(d.type==='torch'){if(!!d.on!==torchOn){toggleTorch();}}
+}
+async function applyCameraZoom(v){
+  var t=videoTrack(localStream);if(!t)return;
+  try{
+    var caps=t.getCapabilities?t.getCapabilities():{};
+    if(caps.zoom){await t.applyConstraints({advanced:[{zoom:Math.min(v,caps.zoom.max||3)}]});}
+  }catch(e){}
+}
+function takeSnapshot(isViewer){
+  var v=isViewer?$('view-video'):$('cam-preview');
+  if(!v||!v.videoWidth){toast('Sem vídeo no momento.');return;}
+  var c=document.createElement('canvas');
+  c.width=v.videoWidth;c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  c.toBlob(function(blob){
+    if(blob){downloadFile(blob,'camera-wifi-hd-'+todayStamp()+'.png');}
+  },'image/png');
+}
+function toggleCamRecord(){
+  if(camRecording){stopCamRecord();return;}
+  if(!localStream){toast('A câmera não está ativa.');return;}
+  var mime=pickMime();
+  try{
+    camChunks=[];
+    camRecorder=new MediaRecorder(localStream,mime?{mimeType:mime}:undefined);
+  }catch(e){toast('Este aparelho não suporta gravação de vídeo.');return;}
+  camRecorder.ondataavailable=function(ev){if(ev.data&&ev.data.size)camChunks.push(ev.data);};
+  camRecorder.onstop=function(){
+    var blob=new Blob(camChunks,{type:camRecorder.mimeType||'video/webm'});
+    if(blob.size)downloadFile(blob,'camera-wifi-hd-'+todayStamp()+'.webm');
+  };
+  camRecorder.start(1000);
+  camRecording=true;
+  var b=$('btn-rec');b.innerHTML='<span class="rec-dot"></span>Parar gravação';b.classList.remove('ghost');
+}
+function stopCamRecord(){
+  if(camRecorder&&camRecorder.state!=='inactive'){try{camRecorder.stop();}catch(e){}}
+  camRecording=false;
+  var b=$('btn-rec');b.textContent='⏺️ Gravar';b.classList.add('ghost');
+}
+/* ---- Detecção de movimento (diferença entre quadros) ---- */
+function toggleMotion(){motionOn=$('motion-on').checked;prevFrame=null;if(!motionOn){$('motion-pct').textContent='0%';}}
+function startMotionLoop(){
+  if(motionTimer)return;
+  motionTimer=setInterval(function(){
+    var v=$('cam-preview');
+    if(!motionOn||!v||!v.videoWidth||v.readyState<2){return;}
+    try{
+      motionCtx.drawImage(v,0,0,motionCanvas.width,motionCanvas.height);
+      var data=motionCtx.getImageData(0,0,motionCanvas.width,motionCanvas.height).data;
+      var n=motionCanvas.width*motionCanvas.height;
+      var lum=new Float32Array(n);
+      for(var i=0;i<n;i++){lum[i]=0.299*data[i*4]+0.587*data[i*4+1]+0.114*data[i*4+2];}
+      if(prevFrame){
+        var changed=0;
+        for(var j=0;j<n;j++){if(Math.abs(lum[j]-prevFrame[j])>18)changed++;}
+        var pct=changed/n;
+        $('motion-pct').textContent=Math.round(pct*100)+'%';
+        var threshold=0.02+((100-sens)/100)*0.18;
+        if(pct>threshold){onMotion(pct);}
+      }
+      prevFrame=lum;
+    }catch(e){}
+  },350);
+}
+function onMotion(pct){
+  var now=Date.now();
+  if(now-lastMotionAlert<4000)return;
+  lastMotionAlert=now;
+  var t=nowTime();
+  addLogItem('cam-motion-log','⚠️ Movimento detectado — '+t+' ('+Math.round(pct*100)+'% da imagem)');
+  var banner=$('cam-alert');
+  banner.classList.add('on');
+  setTimeout(function(){banner.classList.remove('on');},3000);
+  dataConns.forEach(function(conn){try{if(conn.open)conn.send({type:'motion',time:t});}catch(e){}});
+  if($('motion-snap').checked){takeSnapshot(false);}
+}
+function addLogItem(listId,text){
+  var ul=$(listId);
+  var empty=ul.querySelector('.mut');
+  if(empty)empty.remove();
+  var li=document.createElement('li');
+  li.innerHTML=text;
+  ul.insertBefore(li,ul.firstChild);
+  while(ul.children.length>20){ul.removeChild(ul.lastChild);}
+}
+function stopCamera(){
+  if(motionTimer){clearInterval(motionTimer);motionTimer=null;}
+  if(camRecording)stopCamRecord();
+  viewerCalls.forEach(function(c){try{c.close();}catch(e){}});viewerCalls=[];
+  dataConns.forEach(function(c){try{c.close();}catch(e){}});dataConns=[];
+  if(peer){try{peer.destroy();}catch(e){}peer=null;}
+  stopTracks(localStream);localStream=null;
+  releaseWakeLock();
+  $('cam-code').textContent='••••••';
+  $('qr-img').style.display='none';
+  $('cam-preview').srcObject=null;
+  motionOn=false;$('motion-on').checked=false;prevFrame=null;
+  updateViewerCount();
+  showScreen('home');
+}
+</script>
+<script>
+'use strict';
+/* ================= VISUALIZADOR ================= */
+function enterViewer(){
+  hideHomeError();
+  var last='';
+  try{last=localStorage.getItem('cwhd-last-code')||'';}catch(e){}
+  if(last)$('view-code').value=last;
+  showScreen('viewer');
+}
+function dummyStream(){
+  var c=document.createElement('canvas');c.width=2;c.height=2;
+  try{return c.captureStream(0);}catch(e){return new MediaStream();}
+}
+function connectViewer(){
+  var code=$('view-code').value.trim().toLowerCase();
+  if(!code){viewStatus('Digite o código da câmera.','err');return;}
+  try{localStorage.setItem('cwhd-last-code',code);}catch(e){}
+  viewStatus('Conectando…','info');
+  $('btn-connect').disabled=true;
+  $('view-card').style.display='block';
+  if(typeof Peer==='undefined'){viewStatus('Sem internet para carregar a sinalização (PeerJS).','err');$('btn-connect').disabled=false;return;}
+  peer=new Peer({debug:0});
+  peer.on('open',function(){
+    dataConn=peer.connect(code,{reliable:true});
+    dataConn.on('open',function(){viewStatus('Canal de dados aberto — aguardando vídeo…','info');});
+    dataConn.on('data',handleCameraData);
+    dataConn.on('error',function(){viewStatus('Canal de dados falhou.','err');});
+    var call=peer.call(code,dummyStream());
+    currentCall=call;
+    call.on('stream',function(stream){
+      remoteStream=stream;
+      var v=$('view-video');
+      v.srcObject=stream;
+      v.muted=$('btn-mute').dataset.muted==='1';
+      v.play().catch(function(){v.muted=true;v.play().catch(function(){});});
+      $('view-wait').style.display='none';
+      viewStatus('Ao vivo — HD','ok');
+      var t=stream.getVideoTracks()[0];
+      if(t){var s=t.getSettings();$('view-res').textContent='Resolução recebida: '+(s.width||'?')+'x'+(s.height||'?')+' • Sem mensalidade, o HD é grátis';}
+      requestWakeLock();
+      startStats();
+    });
+    call.on('close',function(){viewStatus('A câmera encerrou a transmissão.','err');stopStats();});
+    call.on('error',function(e){viewStatus('Erro no vídeo. Tente conectar de novo.','err');stopStats();});
+  });
+  peer.on('error',function(err){
+    $('btn-connect').disabled=false;
+    viewStatus(friendlyPeerError(err),'err');
+  });
+}
+function handleCameraData(d){
+  if(!d||typeof d!=='object')return;
+  if(d.type==='motion'){
+    addLogItem('view-motion-log','🔔 Movimento detectado — '+(d.time||nowTime()));
+    var banner=$('view-alert');
+    banner.classList.add('on');
+    setTimeout(function(){banner.classList.remove('on');},3000);
+    beep();
+  }
+}
+function toggleFullscreen(){
+  var el=$('view-wrap');
+  try{
+    if(document.fullscreenElement){document.exitFullscreen();}
+    else if(el.requestFullscreen){el.requestFullscreen();}
+  }catch(e){}
+}
+function toggleMute(){
+  var v=$('view-video');
+  var b=$('btn-mute');
+  var muted=b.dataset.muted!=='1';
+  b.dataset.muted=muted?'1':'0';
+  v.muted=muted;
+  b.textContent=muted?'🔇 Mudo':'🔊 Som ligado';
+}
+function applyZoom(val){
+  $('zoom-val').textContent=(+val).toFixed(1)+'x';
+  $('view-zoombox').style.transform='scale('+val+')';
+  if(dataConn){try{if(dataConn.open)dataConn.send({type:'zoom',value:+val});}catch(e){}}
+}
+function applyBrightness(val){
+  $('bright-val').textContent=val+'%';
+  $('view-video').style.filter='brightness('+(val/100)+')';
+}
+function toggleViewRecord(){
+  if(viewRecording){stopViewRecord();return;}
+  if(!remoteStream){toast('Conecte-se à câmera primeiro.');return;}
+  var mime=pickMime();
+  try{
+    viewChunks=[];
+    viewRecorder=new MediaRecorder(remoteStream,mime?{mimeType:mime}:undefined);
+  }catch(e){toast('Este aparelho não suporta gravação de vídeo.');return;}
+  viewRecorder.ondataavailable=function(ev){if(ev.data&&ev.data.size)viewChunks.push(ev.data);};
+  viewRecorder.onstop=function(){
+    var blob=new Blob(viewChunks,{type:viewRecorder.mimeType||'video/webm'});
+    if(blob.size)downloadFile(blob,'camera-wifi-hd-gravacao-'+todayStamp()+'.webm');
+  };
+  viewRecorder.start(1000);
+  viewRecording=true;
+  var b=$('btn-view-rec');b.innerHTML='<span class="rec-dot"></span>Parar gravação';b.classList.remove('ghost');
+}
+function stopViewRecord(){
+  if(viewRecorder&&viewRecorder.state!=='inactive'){try{viewRecorder.stop();}catch(e){}}
+  viewRecording=false;
+  var b=$('btn-view-rec');b.textContent='⏺️ Gravar';b.classList.add('ghost');
+}
+function startStats(){
+  stopStats();
+  prevStatBytes=0;
+  statsTimer=setInterval(function(){
+    if(!currentCall||!currentCall.peerConnection)return;
+    currentCall.peerConnection.getStats().then(function(stats){
+      var rtt=null,bytes=null;
+      stats.forEach(function(r){
+        if(r.type==='candidate-pair'&&(r.nominated||r.state==='succeeded')){
+          if(typeof r.currentRoundTripTime==='number')rtt=r.currentRoundTripTime;
+        }
+        if(r.type==='inbound-rtp'&&r.kind==='video'&&typeof r.bytesReceived==='number'){bytes=r.bytesReceived;}
+      });
+      var kbps=null;
+      if(bytes!==null&&prevStatBytes){kbps=Math.round((bytes-prevStatBytes)*8/2/1000);}
+      if(bytes!==null)prevStatBytes=bytes;
+      var parts=[];
+      if(rtt!==null)parts.push('Latência ~'+Math.round(rtt*1000)+' ms');
+      if(kbps!==null)parts.push(kbps+' kbps');
+      var quality='—';
+      if(rtt!==null&&kbps!==null){quality=(rtt<0.15&&kbps>1500)?'Excelente':(rtt<0.35?'Boa':'Fraca — aproxime os celulares do Wi-Fi');}
+      else if(rtt!==null){quality=rtt<0.15?'Excelente':(rtt<0.35?'Boa':'Fraca');}
+      $('view-stats').textContent='Qualidade: '+quality+(parts.length?' • '+parts.join(' • '):'');
+    }).catch(function(){});
+  },2000);
+}
+function stopStats(){if(statsTimer){clearInterval(statsTimer);statsTimer=null;}}
+function disconnectViewer(){
+  stopStats();
+  if(viewRecording)stopViewRecord();
+  if(currentCall){try{currentCall.close();}catch(e){}currentCall=null;}
+  if(dataConn){try{dataConn.close();}catch(e){}dataConn=null;}
+  if(peer){try{peer.destroy();}catch(e){}peer=null;}
+  stopTracks(remoteStream);remoteStream=null;
+  releaseWakeLock();
+  var v=$('view-video');v.srcObject=null;v.style.filter='';
+  $('view-card').style.display='none';
+  $('view-wait').style.display='block';
+  $('view-stats').textContent='';
+  $('view-res').textContent='';
+  $('btn-connect').disabled=false;
+  viewStatus('Desconectado','info');
+  showScreen('home');
+}
+window.addEventListener('beforeunload',function(){
+  if(peer){try{peer.destroy();}catch(e){}}
+});
+</script>
+</body>
+</html>
