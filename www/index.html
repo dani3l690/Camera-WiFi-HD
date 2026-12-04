@@ -53,11 +53,23 @@ video{width:100%;display:block;background:#000;border-radius:12px}
 .errbox.on{display:block}
 .steps li{margin:.35rem 0 .35rem 1.1rem;font-size:.92rem}
 .rec-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:.3rem;animation:bounce 1s ease infinite alternate}
+
+.screenwarn{display:none;background:#450a0a;border:1px solid var(--red);border-radius:12px;padding:.8rem;margin-bottom:.7rem;font-weight:700;text-align:center}
+.screenwarn.on{display:block}
+#dark-overlay{position:fixed;inset:0;background:#000;z-index:300;display:none;flex-direction:column;align-items:center;justify-content:center;color:#666;text-align:center;padding:1rem;cursor:pointer}
+#dark-overlay .dark-txt{font-size:1.3rem;font-weight:800;color:#aaa}
+#dark-overlay .dark-sub{margin-top:.5rem;font-size:.9rem;color:#555}
+#replay-marks{position:relative;height:12px;margin-top:2px}
+#replay-marks .mark{position:absolute;top:0;width:8px;height:8px;border-radius:50%;background:var(--red);transform:translateX(-4px)}
+#replay-video{width:100%;display:block;background:#000;border-radius:12px}
 </style>
 </head>
 <body>
 <div id="splash"><div class="cam">📹</div><div class="logo">Câmera Wi-Fi HD</div><div class="sub">HD grátis • Sem assinatura</div></div>
 <header><span class="cam">📹</span><div><h1 style="font-size:1.25rem">Câmera Wi-Fi HD</h1><small>Mesma Wi-Fi • HD grátis • Sem assinatura</small></div></header>
+<div id="dark-overlay" onclick="hideDarkScreen()"><div class="dark-txt">🌙 Tela escura — filmando…</div><div class="dark-sub">Toque para acender<br>A câmera continua ligada</div></div>
+<video id="nosleep-video" muted loop playsinline style="position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none"></video>
+
 <main>
 
 <!-- ============ TELA INICIAL ============ -->
@@ -71,6 +83,7 @@ video{width:100%;display:block;background:#000;border-radius:12px}
       <li>No celular parado, toque em <b>Câmera</b>. Ele mostra um código.</li>
       <li>No seu celular, toque em <b>Visualizador</b>, digite o código e toque em <b>Conectar</b>.</li>
       <li>Pronto: vídeo ao vivo em HD. Deixe o celular-câmera no carregador e na Wi-Fi.</li>
+      <li>Para filmar a noite toda, use o modo <b>Tela escura</b> dentro da câmera: a tela fica preta, mas o app continua filmando. O Android desliga a câmera se a tela apagar de verdade.</li>
     </ol>
   </div>
   <div class="card">
@@ -83,6 +96,7 @@ video{width:100%;display:block;background:#000;border-radius:12px}
 <!-- ============ TELA CÂMERA ============ -->
 <section class="screen" id="screen-camera">
   <div class="alertbanner" id="cam-alert">⚠️ Movimento detectado!</div>
+  <div class="screenwarn" id="cam-screenwarn">⚠️ A tela apagou — a transmissão pode parar. Use o modo Tela escura para manter a câmera ligada.</div>
   <div class="card">
     <div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:.6rem">
       <span class="pill info" id="cam-status">Abrindo a câmera…</span>
@@ -95,6 +109,8 @@ video{width:100%;display:block;background:#000;border-radius:12px}
     <div class="qrwrap"><img id="qr-img" alt="QR code da câmera" style="display:none"></div>
     <div class="videowrap"><video id="cam-preview" playsinline muted autoplay></video></div>
     <p class="mut small" id="cam-info" style="margin-top:.4rem"></p>
+    <p class="mut small" id="cam-wake" style="margin-top:.2rem">Tela acesa: verificando…</p>
+    <p class="mut small" style="margin-top:.4rem">💡 O Android desliga a câmera quando a tela apaga de verdade. Para filmar a noite toda, use o modo <b>Tela escura</b> abaixo: a tela fica preta, mas o app continua filmando.</p>
   </div>
   <div class="card">
     <div class="grid2">
@@ -102,6 +118,7 @@ video{width:100%;display:block;background:#000;border-radius:12px}
       <button class="btn ghost" id="btn-torch" onclick="toggleTorch()">🔦 Lanterna</button>
       <button class="btn ghost" onclick="takeSnapshot(false)">📸 Foto</button>
       <button class="btn ghost" id="btn-rec" onclick="toggleCamRecord()">⏺️ Gravar</button>
+      <button class="btn ghost" onclick="showDarkScreen()">🌙 Tela escura</button>
     </div>
     <label><input type="checkbox" id="motion-on" style="width:auto" onchange="toggleMotion()"> Detecção de movimento</label>
     <label>Sensibilidade do movimento: <span id="sens-val">50</span></label>
@@ -119,6 +136,7 @@ video{width:100%;display:block;background:#000;border-radius:12px}
 <!-- ============ TELA VISUALIZADOR ============ -->
 <section class="screen" id="screen-viewer">
   <div class="alertbanner" id="view-alert">⚠️ Movimento detectado na câmera!</div>
+  <div class="screenwarn" id="view-screenwarn">⚠️ A tela apagou — a transmissão pode parar. Use o modo Tela escura para manter a visualização ligada.</div>
   <div class="card">
     <label>Código da câmera</label>
     <input id="view-code" placeholder="Ex.: cwhd-a1b2c3" autocapitalize="off" autocomplete="off">
@@ -126,11 +144,13 @@ video{width:100%;display:block;background:#000;border-radius:12px}
     <p style="margin-top:.5rem"><span class="pill info" id="view-status">Desconectado</span></p>
     <p class="mut small" id="view-res" style="margin-top:.3rem"></p>
     <p class="mut small" id="view-stats" style="margin-top:.2rem"></p>
+    <p class="mut small" id="view-wake" style="margin-top:.2rem"></p>
   </div>
   <div class="card" id="view-card" style="display:none">
     <div class="videowrap" id="view-wrap">
-      <span class="live-badge">● AO VIVO</span>
+      <span class="live-badge" id="live-badge">● AO VIVO</span>
       <div class="zoombox" id="view-zoombox"><video id="view-video" playsinline autoplay></video></div>
+      <video id="replay-video" playsinline controls style="display:none"></video>
     </div>
     <p class="mut small" id="view-wait" style="text-align:center;padding:.6rem">Aguardando vídeo da câmera…</p>
     <div class="grid2" style="margin-top:.6rem">
@@ -138,11 +158,31 @@ video{width:100%;display:block;background:#000;border-radius:12px}
       <button class="btn ghost" id="btn-mute" data-muted="0" onclick="toggleMute()">🔊 Som ligado</button>
       <button class="btn ghost" onclick="takeSnapshot(true)">📸 Foto</button>
       <button class="btn ghost" id="btn-view-rec" onclick="toggleViewRecord()">⏺️ Gravar</button>
+      <button class="btn ghost" onclick="showDarkScreen()">🌙 Tela escura</button>
     </div>
     <label>Zoom: <span id="zoom-val">1.0x</span></label>
     <input type="range" id="zoom" min="1" max="3" step="0.1" value="1" oninput="applyZoom(this.value)">
     <label>Brilho: <span id="bright-val">100%</span></label>
     <input type="range" id="bright" min="40" max="160" step="5" value="100" oninput="applyBrightness(this.value)">
+    <div id="replay-ui" style="display:none;margin-top:.8rem;border-top:1px solid var(--line);padding-top:.7rem">
+      <h3 style="margin-top:0">⏪ Voltar no vídeo</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+        <span class="pill err" id="replay-badge" style="display:none">⏪ REPLAY</span>
+        <span class="mut small" id="replay-time">● AO VIVO</span>
+        <button class="btn red small" id="btn-live" style="display:none" onclick="goLive()">● AO VIVO</button>
+      </div>
+      <label style="margin-top:.5rem">Linha do tempo — arraste para voltar no vídeo</label>
+      <input type="range" id="replay-slider" min="0" max="0" step="1" value="0" oninput="onReplaySliderInput(this.value)" onchange="onReplaySliderChange(this.value)">
+      <div id="replay-marks"></div>
+      <div class="mut small" style="display:flex;justify-content:space-between"><span id="replay-start">—</span><span id="replay-end">ao vivo</span></div>
+      <div style="display:flex;gap:.5rem;margin-top:.5rem;flex-wrap:wrap">
+        <button class="btn ghost small" onclick="seekReplay(-10)">⏪ -10s</button>
+        <button class="btn ghost small" onclick="seekReplay(-30)">⏪ -30s</button>
+        <button class="btn ghost small" onclick="goLive()">● Voltar ao vivo</button>
+      </div>
+      <p class="mut small" id="replay-hint">O app grava sozinho os últimos 30 minutos. Os pontos vermelhos são movimentos detectados. Toque em "Voltar ao vivo" para ver o agora.</p>
+    </div>
+
   </div>
   <div class="card">
     <h3>🔔 Alertas de movimento</h3>
@@ -207,16 +247,80 @@ function friendlyPeerError(err){
   if(t==='disconnected')return 'Conexão com o servidor de sinalização perdida.';
   return 'Erro de conexão ('+(t||(err&&err.message)||'desconhecido')+').';
 }
+/* ============ Manter a tela acesa (v2) ============
+   O Android suspende o WebView quando a tela apaga/locka e o getUserMedia
+   para. Nao ha como um app web manter a camera com a tela TOTALMENTE
+   apagada; o que da para fazer e impedir que a tela apague (Wake Lock do
+   navegador + plugin nativo KeepAwake) e oferecer o modo Tela escura,
+   que deixa a tela preta mas o app continua filmando. */
 var wakeLock=null;
+var wakeTimer=null;
+var streamingActive=false;
+var nativeAwake=false;
+var nosleepVideo=null;
 async function requestWakeLock(){
   try{
-    if('wakeLock' in navigator){wakeLock=await navigator.wakeLock.request('screen');}
-  }catch(e){wakeLock=null;}
+    if(!('wakeLock' in navigator)){updateWakeLine();return;}
+    if(wakeLock){updateWakeLine();return;}
+    wakeLock=await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release',function(){
+      wakeLock=null;updateWakeLine();
+      if(streamingActive){setTimeout(function(){requestWakeLock();},500);}
+    });
+    updateWakeLine();
+  }catch(e){wakeLock=null;updateWakeLine();}
 }
-function releaseWakeLock(){try{if(wakeLock){wakeLock.release();}}catch(e){}wakeLock=null;}
+function releaseWakeLock(){try{if(wakeLock){wakeLock.release();}}catch(e){}wakeLock=null;updateWakeLine();}
+function startWakeKeepalive(){
+  if(wakeTimer)return;
+  startNoSleep();
+  wakeTimer=setInterval(function(){if(streamingActive&&!wakeLock){requestWakeLock();}},10000);
+}
+function stopWakeKeepalive(){if(wakeTimer){clearInterval(wakeTimer);wakeTimer=null;}stopNoSleep();}
+function updateWakeLine(){
+  var txt;
+  if(wakeLock)txt='Tela acesa: sim (navegador)';
+  else if(nativeAwake)txt='Tela acesa: sim (app)';
+  else if(streamingActive)txt='Tela acesa: tentando manter…';
+  else txt='Tela acesa: não';
+  var c=$('cam-wake');if(c)c.textContent=txt;
+  var v=$('view-wake');if(v)v.textContent=txt;
+}
+async function setNativeKeepAwake(on){
+  try{
+    var Cap=window.Capacitor;
+    var KA=Cap&&Cap.Plugins&&Cap.Plugins.KeepAwake;
+    if(!KA)return;
+    if(on){await KA.keepAwake();nativeAwake=true;}
+    else{await KA.allowSleep();nativeAwake=false;}
+    updateWakeLine();
+  }catch(e){}
+}
+function startNoSleep(){
+  try{
+    if(!nosleepVideo){nosleepVideo=$('nosleep-video');}
+    if(nosleepVideo&&!nosleepVideo.srcObject){
+      var c=document.createElement('canvas');c.width=2;c.height=2;
+      nosleepVideo.srcObject=c.captureStream(1);
+    }
+    if(nosleepVideo){var p=nosleepVideo.play();if(p&&p.catch)p.catch(function(){});}
+  }catch(e){}
+}
+function stopNoSleep(){try{if(nosleepVideo)nosleepVideo.pause();}catch(e){}}
+function showScreenWarn(on){
+  var c=$('cam-screenwarn');if(c)c.classList.toggle('on',!!on);
+  var v=$('view-screenwarn');if(v)v.classList.toggle('on',!!on);
+}
 document.addEventListener('visibilitychange',function(){
-  if(!document.hidden&&wakeLock===null&&($('screen-camera').classList.contains('on')||$('screen-viewer').classList.contains('on'))){requestWakeLock();}
+  if(document.hidden){
+    if(streamingActive)showScreenWarn(true);
+  }else{
+    showScreenWarn(false);
+    if(streamingActive)requestWakeLock();
+  }
 });
+document.addEventListener('focus',function(){if(streamingActive)requestWakeLock();});
+window.addEventListener('pageshow',function(){if(streamingActive)requestWakeLock();});
 var audioCtx=null;
 function beep(){
   try{
@@ -273,6 +377,7 @@ async function startCamera(){
   try{await v.play();}catch(e){}
   updateCamInfo();updateTorchBtn();
   await requestWakeLock();
+  streamingActive=true;startWakeKeepalive();setNativeKeepAwake(true);showScreenWarn(false);
   if(typeof Peer==='undefined'){camStatus('Sem internet para carregar a sinalização (PeerJS).','err');return;}
   var code='cwhd-'+randCode(6);
   peer=new Peer(code,{debug:0});
@@ -458,6 +563,7 @@ function stopCamera(){
   dataConns.forEach(function(c){try{c.close();}catch(e){}});dataConns=[];
   if(peer){try{peer.destroy();}catch(e){}peer=null;}
   stopTracks(localStream);localStream=null;
+  streamingActive=false;stopWakeKeepalive();setNativeKeepAwake(false);hideDarkScreen();showScreenWarn(false);
   releaseWakeLock();
   $('cam-code').textContent='••••••';
   $('qr-img').style.display='none';
@@ -487,6 +593,7 @@ function connectViewer(){
   try{localStorage.setItem('cwhd-last-code',code);}catch(e){}
   viewStatus('Conectando…','info');
   $('btn-connect').disabled=true;
+  stopBufferRecording();
   $('view-card').style.display='block';
   if(typeof Peer==='undefined'){viewStatus('Sem internet para carregar a sinalização (PeerJS).','err');$('btn-connect').disabled=false;return;}
   peer=new Peer({debug:0});
@@ -507,8 +614,10 @@ function connectViewer(){
       viewStatus('Ao vivo — HD','ok');
       var t=stream.getVideoTracks()[0];
       if(t){var s=t.getSettings();$('view-res').textContent='Resolução recebida: '+(s.width||'?')+'x'+(s.height||'?')+' • Sem mensalidade, o HD é grátis';}
+      streamingActive=true;startWakeKeepalive();setNativeKeepAwake(true);showScreenWarn(false);
       requestWakeLock();
       startStats();
+      startBufferRecording(stream);
     });
     call.on('close',function(){viewStatus('A câmera encerrou a transmissão.','err');stopStats();});
     call.on('error',function(e){viewStatus('Erro no vídeo. Tente conectar de novo.','err');stopStats();});
@@ -522,6 +631,7 @@ function handleCameraData(d){
   if(!d||typeof d!=='object')return;
   if(d.type==='motion'){
     addLogItem('view-motion-log','🔔 Movimento detectado — '+(d.time||nowTime()));
+    addMotionMark();
     var banner=$('view-alert');
     banner.classList.add('on');
     setTimeout(function(){banner.classList.remove('on');},3000);
@@ -608,6 +718,8 @@ function disconnectViewer(){
   if(dataConn){try{dataConn.close();}catch(e){}dataConn=null;}
   if(peer){try{peer.destroy();}catch(e){}peer=null;}
   stopTracks(remoteStream);remoteStream=null;
+  streamingActive=false;stopWakeKeepalive();setNativeKeepAwake(false);hideDarkScreen();showScreenWarn(false);
+  stopBufferRecording();
   releaseWakeLock();
   var v=$('view-video');v.srcObject=null;v.style.filter='';
   $('view-card').style.display='none';
@@ -621,6 +733,210 @@ function disconnectViewer(){
 window.addEventListener('beforeunload',function(){
   if(peer){try{peer.destroy();}catch(e){}}
 });
+</script>
+<script>
+'use strict';
+/* ================= v2: Tela escura ================= */
+function showDarkScreen(){var o=$('dark-overlay');if(o)o.style.display='flex';}
+function hideDarkScreen(){var o=$('dark-overlay');if(o)o.style.display='none';}
+function toggleDarkScreen(){var o=$('dark-overlay');if(o&&o.style.display==='flex')hideDarkScreen();else showDarkScreen();}
+
+/* ================= v2: Replay — voltar no vídeo e voltar ao vivo =================
+   Ao conectar, o visualizador grava sozinho o stream recebido em clipes de
+   ~30 segundos (cada clipe tem cabecalho proprio e toca sozinho). Guardamos
+   os ultimos 30 minutos. Arrastar a linha do tempo ou tocar -10s/-30s entra
+   no modo REPLAY; "Voltar ao vivo" mostra o stream ao vivo de novo na hora. */
+var bufRecorder=null, bufChunks=[], bufClips=[];
+var bufActive=false, bufStartEpoch=0, segStart=0, bufSegTimer=null, replayTimer=null;
+var replayMode=false, replayClipIdx=-1, replayDragging=false;
+var motionMarks=[];
+var SEG_MS=30000, MAX_KEEP_MS=30*60*1000;
+
+function fmtClock(ms){var d=new Date(ms);function p(x){return String(x).padStart(2,'0');}return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());}
+
+function startBufferRecording(stream){
+  stopBufferRecording();
+  if(!window.MediaRecorder)return;
+  bufActive=true;bufStartEpoch=Date.now();segStart=bufStartEpoch;bufClips=[];motionMarks=[];
+  var mime=pickMime();
+  try{bufRecorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);}
+  catch(e){bufActive=false;return;}
+  bufChunks=[];
+  var rotating=false;
+  bufRecorder.ondataavailable=function(ev){if(ev.data&&ev.data.size)bufChunks.push(ev.data);};
+  bufRecorder.onstop=function(){
+    var keep=bufActive||rotating;
+    var blob=new Blob(bufChunks,{type:(bufRecorder&&bufRecorder.mimeType)||'video/webm'});
+    if(keep&&blob.size>0){
+      bufClips.push({start:segStart,end:Date.now(),blob:blob,url:URL.createObjectURL(blob)});
+      pruneClips();
+    }
+    bufChunks=[];
+    if(rotating&&bufActive){
+      rotating=false;segStart=Date.now();
+      try{bufRecorder.start(1000);}catch(e){bufActive=false;}
+    }
+  };
+  try{bufRecorder.start(1000);}catch(e){bufActive=false;return;}
+  bufSegTimer=setInterval(function(){
+    if(!bufRecorder||bufRecorder.state!=='recording')return;
+    rotating=true;
+    try{bufRecorder.stop();}catch(e){rotating=false;}
+  },SEG_MS);
+  replayTimer=setInterval(function(){updateReplayUI();},1000);
+  updateReplayUI();
+}
+function pruneClips(){
+  var now=Date.now();
+  while(bufClips.length&&((now-bufClips[0].end>MAX_KEEP_MS)||bufClips.length>60)){
+    var old=bufClips.shift();
+    try{URL.revokeObjectURL(old.url);}catch(e){}
+    if(replayMode&&replayClipIdx>=bufClips.length){goLive();}
+  }
+}
+function stopBufferRecording(){
+  bufActive=false;
+  if(bufSegTimer){clearInterval(bufSegTimer);bufSegTimer=null;}
+  if(replayTimer){clearInterval(replayTimer);replayTimer=null;}
+  if(bufRecorder){
+    try{if(bufRecorder.state!=='inactive')bufRecorder.stop();}catch(e){}
+    bufRecorder=null;
+  }
+  bufClips.forEach(function(c){try{URL.revokeObjectURL(c.url);}catch(e){}});
+  bufClips=[];bufChunks=[];motionMarks=[];
+  exitReplayUI();
+}
+function exitReplayUI(){
+  replayMode=false;replayClipIdx=-1;
+  var rv=$('replay-video');
+  if(rv){try{rv.pause();}catch(e){}rv.removeAttribute('src');try{rv.load();}catch(e){}rv.style.display='none';}
+  var vv=$('view-video');if(vv)vv.style.display='block';
+  var lb=$('live-badge');if(lb)lb.style.display='inline-block';
+  var b=$('replay-badge');if(b)b.style.display='none';
+  var bl=$('btn-live');if(bl)bl.style.display='none';
+  var ui=$('replay-ui');if(ui)ui.style.display='none';
+  var rt=$('replay-time');if(rt)rt.textContent='● AO VIVO';
+}
+function updateReplayUI(){
+  var ui=$('replay-ui');if(!ui)return;
+  if(!bufActive&&!bufClips.length){ui.style.display='none';return;}
+  ui.style.display='block';
+  $('replay-start').textContent=fmtClock(bufStartEpoch);
+  $('replay-end').textContent='ao vivo';
+  var s=$('replay-slider');
+  var elapsed=Math.max(0,Math.floor((Date.now()-bufStartEpoch)/1000));
+  s.max=elapsed;
+  if(!replayMode&&!replayDragging){
+    s.value=elapsed;
+    $('replay-time').textContent='● AO VIVO • gravando há '+elapsed+'s';
+  }
+  renderMarks();
+}
+function renderMarks(){
+  var box=$('replay-marks');if(!box)return;
+  box.innerHTML='';
+  var span=Math.max(1,Date.now()-bufStartEpoch);
+  motionMarks.forEach(function(m){
+    var pct=Math.min(100,Math.max(0,(m.t-bufStartEpoch)/span*100));
+    var d=document.createElement('span');
+    d.className='mark';d.style.left=pct+'%';d.title='Movimento às '+fmtClock(m.t);
+    box.appendChild(d);
+  });
+}
+function addMotionMark(){
+  if(!bufActive)return;
+  motionMarks.push({t:Date.now()});
+  if(motionMarks.length>100)motionMarks.shift();
+  renderMarks();
+}
+function clipFor(t){
+  for(var i=0;i<bufClips.length;i++){
+    if(t>=bufClips[i].start&&t<bufClips[i].end)return i;
+  }
+  return -1;
+}
+function enterReplay(t){
+  if(!bufActive&&!bufClips.length){toast('Conecte-se à câmera primeiro.');return;}
+  if(!bufClips.length){toast('Ainda não há vídeo gravado — aguarde alguns segundos e tente de novo.');return;}
+  var now=Date.now();
+  if(t<bufStartEpoch)t=bufStartEpoch;
+  if(t>=now-1000){goLive();return;}
+  var idx=clipFor(t);
+  if(idx===-1){
+    if(t<bufClips[0].start){idx=0;t=bufClips[0].start;}
+    else{toast('Não há gravação nesse ponto. Voltando ao vivo.');goLive();return;}
+  }
+  playClip(idx,(t-bufClips[idx].start)/1000);
+}
+function playClip(idx,offsetSec){
+  replayMode=true;replayClipIdx=idx;
+  var clip=bufClips[idx];
+  var rv=$('replay-video');
+  rv.src=clip.url;
+  $('view-video').style.display='none';
+  rv.style.display='block';
+  $('live-badge').style.display='none';
+  var badge=$('replay-badge');
+  badge.style.display='inline-block';
+  badge.textContent='⏪ REPLAY — '+fmtClock(clip.start+offsetSec*1000);
+  $('btn-live').style.display='inline-block';
+  $('replay-time').textContent='Replay de '+fmtClock(clip.start+offsetSec*1000);
+  try{rv.currentTime=offsetSec;}catch(e){}
+  rv.play().catch(function(){});
+  updateReplaySliderPos(clip.start+offsetSec*1000);
+}
+function updateReplaySliderPos(epochMs){
+  var s=$('replay-slider');
+  s.value=Math.max(0,Math.floor((epochMs-bufStartEpoch)/1000));
+}
+function seekReplay(delta){
+  if(!bufActive&&!bufClips.length){toast('Conecte-se à câmera primeiro.');return;}
+  if(!bufClips.length){toast('Ainda não há vídeo gravado — aguarde alguns segundos e tente de novo.');return;}
+  var cur;
+  if(replayMode&&replayClipIdx>=0&&replayClipIdx<bufClips.length){
+    cur=bufClips[replayClipIdx].start+($('replay-video').currentTime||0)*1000;
+  }else{cur=Date.now();}
+  enterReplay(cur+delta*1000);
+}
+function onReplaySliderInput(v){
+  replayDragging=true;
+  $('replay-time').textContent='Replay de '+fmtClock(bufStartEpoch+v*1000)+' (solte para assistir)';
+}
+function onReplaySliderChange(v){
+  replayDragging=false;
+  enterReplay(bufStartEpoch+v*1000);
+}
+function goLive(){
+  replayMode=false;replayClipIdx=-1;
+  var rv=$('replay-video');
+  if(rv){try{rv.pause();}catch(e){}rv.removeAttribute('src');try{rv.load();}catch(e){}rv.style.display='none';}
+  var vv=$('view-video');if(vv)vv.style.display='block';
+  var lb=$('live-badge');if(lb)lb.style.display='inline-block';
+  var b=$('replay-badge');if(b)b.style.display='none';
+  var bl=$('btn-live');if(bl)bl.style.display='none';
+  $('replay-time').textContent='● AO VIVO';
+  var s=$('replay-slider');
+  if(bufActive){s.value=s.max;}
+  updateReplayUI();
+}
+(function(){
+  var rv=$('replay-video');
+  if(!rv)return;
+  rv.addEventListener('timeupdate',function(){
+    if(!replayMode||replayClipIdx<0||replayClipIdx>=bufClips.length)return;
+    var clip=bufClips[replayClipIdx];
+    var t=clip.start+(rv.currentTime||0)*1000;
+    var badge=$('replay-badge');
+    if(badge)badge.textContent='⏪ REPLAY — '+fmtClock(t);
+    var rt=$('replay-time');
+    if(rt)rt.textContent='Replay de '+fmtClock(t);
+    if(!replayDragging)updateReplaySliderPos(t);
+  });
+  rv.addEventListener('ended',function(){
+    if(replayMode&&replayClipIdx>=0&&replayClipIdx+1<bufClips.length){playClip(replayClipIdx+1,0);}
+    else{goLive();}
+  });
+})();
 </script>
 </body>
 </html>
